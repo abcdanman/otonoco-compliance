@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compliance Agent</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #252836;
+    --border: #2e3248;
+    --accent: #4f6ef7;
+    --accent2: #7c5cfc;
+    --success: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #7c8db0;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
+
+  /* Layout */
+  .app { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 56px 1fr; height: 100vh; }
+  .topbar { grid-column: 1/-1; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 24px; gap: 16px; }
+  .topbar h1 { font-size: 16px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .topbar .badge { background: var(--accent); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 99px; margin-left: auto; }
+
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+  .main { overflow-y: auto; padding: 24px; }
+
+  /* Sidebar nav */
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius); cursor: pointer; color: var(--muted); font-weight: 500; transition: .15s; }
+  .nav-item:hover, .nav-item.active { background: var(--surface2); color: var(--text); }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface2); border-radius: var(--radius); padding: 16px; }
+  .stat-card .num { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+  .stat-card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .stat-card.blue .num { color: var(--accent); }
+  .stat-card.green .num { color: var(--success); }
+  .stat-card.amber .num { color: var(--warn); }
+  .stat-card.red .num { color: var(--danger); }
+
+  /* Filters */
+  .filter-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; align-items: flex-end; }
+  .filter-row input, .filter-row select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13px; outline: none; }
+  .filter-row input { flex: 1; min-width: 200px; }
+  .filter-row input::placeholder { color: var(--muted); }
+  .filter-row select { min-width: 140px; cursor: pointer; }
+  .filter-row input:focus, .filter-row select:focus { border-color: var(--accent); }
+
+  /* Buttons */
+  .btn { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: .15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3d5ce0; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  /* Document list */
+  .doc-list { display: flex; flex-direction: column; gap: 10px; }
+  .doc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; cursor: pointer; transition: .15s; }
+  .doc-card:hover { border-color: var(--accent); background: var(--surface2); }
+  .doc-card .row1 { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .doc-card .title { font-weight: 600; flex: 1; line-height: 1.4; }
+  .doc-card .filename { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .doc-card .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+  .tag-blue { background: rgba(79,110,247,.15); color: #7b96ff; border: 1px solid rgba(79,110,247,.25); }
+  .tag-green { background: rgba(34,197,94,.12); color: #4ade80; border: 1px solid rgba(34,197,94,.2); }
+  .tag-amber { background: rgba(245,158,11,.12); color: #fbbf24; border: 1px solid rgba(245,158,11,.2); }
+  .tag-purple { background: rgba(124,92,252,.15); color: #a78bfa; border: 1px solid rgba(124,92,252,.25); }
+  .tag-gray { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .status-processed { background: var(--success); }
+  .status-processing, .status-pending { background: var(--warn); }
+  .status-failed { background: var(--danger); }
+
+  /* Upload area */
+  .upload-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px; text-align: center; cursor: pointer; transition: .15s; }
+  .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: rgba(79,110,247,.04); }
+  .upload-zone p { color: var(--muted); margin-top: 8px; font-size: 13px; }
+  .upload-zone .icon { font-size: 32px; margin-bottom: 8px; }
+  #file-input { display: none; }
+
+  /* Modal */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 680px; max-height: 85vh; overflow-y: auto; padding: 28px; }
+  .modal h2 { font-size: 17px; margin-bottom: 16px; line-height: 1.4; }
+  .modal .close { float: right; cursor: pointer; color: var(--muted); font-size: 20px; line-height: 1; margin-left: 12px; }
+  .modal .close:hover { color: var(--text); }
+  .detail-section { margin-bottom: 20px; }
+  .detail-section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 10px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .detail-item .k { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .detail-item .v { font-weight: 500; word-break: break-word; }
+  .summary-box { background: var(--surface2); border-radius: 8px; padding: 14px; line-height: 1.7; color: var(--text); }
+  .req-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .req-list li { background: var(--surface2); border-radius: 7px; padding: 10px 14px; line-height: 1.5; border-left: 3px solid var(--accent); }
+
+  /* Bar charts */
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; }
+  .bar-label { width: 160px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+  .bar-track { flex: 1; background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .6s ease; }
+  .bar-count { width: 36px; font-size: 12px; color: var(--muted); text-align: right; }
+
+  /* Timeline chart */
+  .timeline-chart { display: flex; gap: 4px; align-items: flex-end; height: 80px; margin-top: 8px; }
+  .timeline-bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+  .timeline-bar { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 4px; }
+  .timeline-year { font-size: 9px; color: var(--muted); transform: rotate(-45deg); white-space: nowrap; }
+
+  /* Pagination */
+  .pagination { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 20px; }
+  .page-info { color: var(--muted); font-size: 13px; }
+
+  /* Upload queue */
+  .queue-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .queue-item:last-child { border-bottom: none; }
+  .queue-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-bar { width: 80px; height: 4px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .progress-bar .fill { height: 100%; background: var(--accent); border-radius: 99px; animation: progress 2s ease-in-out infinite; }
+  @keyframes progress { 0%,100%{width:30%} 50%{width:70%} }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+  .hidden { display: none !important; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <h1>Compliance Agent</h1>
+    <span style="color:var(--muted);font-size:12px">Malaysia & Global Regulatory Document Processor</span>
+    <span class="badge" id="topbar-count">0 docs</span>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="nav-item active" onclick="showSection('dashboard')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" onclick="showSection('documents')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Documents
+    </div>
+    <div class="nav-item" onclick="showSection('upload')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+      Upload
+    </div>
+    <div class="nav-item" onclick="showSection('analytics')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Analytics
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div id="section-dashboard" class="section active">
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card blue"><div class="num" id="stat-total">–</div><div class="label">Total Documents</div></div>
+        <div class="stat-card green"><div class="num" id="stat-processed">–</div><div class="label">Processed</div></div>
+        <div class="stat-card amber"><div class="num" id="stat-pending">–</div><div class="label">Pending</div></div>
+        <div class="stat-card red"><div class="num" id="stat-failed">–</div><div class="label">Failed</div></div>
+      </div>
+
+      <div class="grid2" style="margin-bottom:16px">
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:14px;font-size:13px">By Country</div>
+          <div class="bar-chart" id="country-chart"></div>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:14px;font-size:13px">Document Type</div>
+          <div class="bar-chart" id="type-chart"></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:14px;font-size:13px">Top Issuers</div>
+          <div class="bar-chart" id="issuer-chart"></div>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:6px;font-size:13px">Publication Timeline</div>
+          <div class="timeline-chart" id="timeline-chart"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px" id="upcoming-section">
+        <div style="font-weight:600;margin-bottom:14px;font-size:13px">Upcoming Effective Dates (next 12 months)</div>
+        <div id="upcoming-list"></div>
+      </div>
+    </div>
+
+    <!-- DOCUMENTS -->
+    <div id="section-documents" class="section">
+      <div class="filter-row">
+        <input id="search-input" type="text" placeholder="Search by title, summary, issuer…" oninput="debouncedFetch()">
+        <select id="filter-country" onchange="fetchDocs()"><option value="">All Countries</option></select>
+        <select id="filter-type" onchange="fetchDocs()"><option value="">All Types</option></select>
+        <select id="filter-issuer" onchange="fetchDocs()"><option value="">All Issuers</option></select>
+        <select id="filter-status" onchange="fetchDocs()">
+          <option value="">All Status</option>
+          <option value="processed">Processed</option>
+          <option value="pending">Pending</option>
+          <option value="failed">Failed</option>
+        </select>
+        <button class="btn btn-ghost" onclick="clearFilters()">Clear</button>
+      </div>
+      <div id="doc-list" class="doc-list"></div>
+      <div class="pagination">
+        <button class="btn btn-ghost" id="prev-btn" onclick="changePage(-1)">← Prev</button>
+        <span class="page-info" id="page-info"></span>
+        <button class="btn btn-ghost" id="next-btn" onclick="changePage(1)">Next →</button>
+      </div>
+    </div>
+
+    <!-- UPLOAD -->
+    <div id="section-upload" class="section">
+      <div style="max-width:600px">
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFiles(event)">
+          <div class="icon">📄</div>
+          <div style="font-weight:600;font-size:15px">Drop compliance documents here</div>
+          <p>Supports PDF, Word (.docx), Excel (.xlsx), images (PNG, JPG, TIFF) — single or batch</p>
+          <button class="btn btn-primary" style="margin-top:16px" onclick="event.stopPropagation();document.getElementById('file-input').click()">Browse Files</button>
+          <input type="file" id="file-input" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg,.tiff,.bmp,.gif,.txt" onchange="handleFileSelect(event)">
+        </div>
+        <div id="upload-queue" style="margin-top:20px"></div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div id="section-analytics" class="section">
+      <div class="grid2" style="margin-bottom:16px">
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:14px;font-size:13px">Country Distribution</div>
+          <div class="bar-chart" id="analytics-country"></div>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:14px;font-size:13px">Document Types</div>
+          <div class="bar-chart" id="analytics-type"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:6px;font-size:13px">Documents Published Per Year</div>
+        <div class="timeline-chart" id="analytics-timeline" style="height:120px"></div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Document modal -->
+<div class="overlay hidden" id="doc-modal" onclick="closeModal(event)">
+  <div class="modal" id="modal-content">
+    <span class="close" onclick="document.getElementById('doc-modal').classList.add('hidden')">&times;</span>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+let currentPage = 1;
+const pageSize = 50;
+let totalDocs = 0;
+let debounceTimer;
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'documents') { loadFilters(); fetchDocs(); }
+  if (name === 'dashboard' || name === 'analytics') loadAnalytics();
+}
+
+// ── Analytics ────────────────────────────────────────────────────────────────
+async function loadAnalytics() {
+  const data = await apiFetch('/api/analytics');
+  if (!data) return;
+
+  const t = data.totals;
+  setText('stat-total', t.total);
+  setText('stat-processed', t.processed);
+  setText('stat-pending', t.pending);
+  setText('stat-failed', t.failed);
+  setText('topbar-count', t.total + ' docs');
+
+  renderBarChart('country-chart', data.by_country, 'country');
+  renderBarChart('type-chart', data.by_type, 'type');
+  renderBarChart('issuer-chart', data.by_issuer, 'issuer');
+  renderTimeline('timeline-chart', data.timeline);
+  renderBarChart('analytics-country', data.by_country, 'country');
+  renderBarChart('analytics-type', data.by_type, 'type');
+  renderTimeline('analytics-timeline', data.timeline);
+
+  // Upcoming
+  const ul = document.getElementById('upcoming-list');
+  if (data.upcoming_effective.length === 0) {
+    ul.innerHTML = '<span style="color:var(--muted);font-size:13px">No documents with upcoming effective dates in the next 12 months.</span>';
+  } else {
+    ul.innerHTML = data.upcoming_effective.map(d => `
+      <div class="queue-item" onclick="openDoc(${d.id})" style="cursor:pointer">
+        <span class="tag tag-amber">${d.effective_date}</span>
+        <span class="name">${d.title || d.filename}</span>
+        <span class="tag tag-blue">${d.country || '–'}</span>
+      </div>`).join('');
+  }
+}
+
+function renderBarChart(id, items, key) {
+  const el = document.getElementById(id);
+  if (!el || !items.length) { if(el) el.innerHTML = '<span style="color:var(--muted);font-size:12px">No data yet</span>'; return; }
+  const max = Math.max(...items.map(i => i.count));
+  el.innerHTML = items.slice(0, 8).map(i => `
+    <div class="bar-row">
+      <div class="bar-label" title="${i[key]}">${i[key] || 'Unknown'}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(i.count/max*100)}%"></div></div>
+      <div class="bar-count">${i.count}</div>
+    </div>`).join('');
+}
+
+function renderTimeline(id, items) {
+  const el = document.getElementById(id);
+  if (!el || !items.length) return;
+  const max = Math.max(...items.map(i => i.count));
+  const h = el.offsetHeight || 80;
+  el.innerHTML = items.map(i => `
+    <div class="timeline-bar-wrap">
+      <div class="timeline-bar" style="height:${Math.max(4, Math.round(i.count/max*(h-20)))}px" title="${i.year}: ${i.count}"></div>
+      <div class="timeline-year">${i.year}</div>
+    </div>`).join('');
+}
+
+// ── Documents list ───────────────────────────────────────────────────────────
+async function loadFilters() {
+  const data = await apiFetch('/api/filters');
+  if (!data) return;
+  populateSelect('filter-country', data.countries);
+  populateSelect('filter-type', data.document_types);
+  populateSelect('filter-issuer', data.issuers);
+}
+
+function populateSelect(id, items) {
+  const sel = document.getElementById(id);
+  const cur = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  items.forEach(v => { const o = new Option(v, v); sel.add(o); });
+  if (cur) sel.value = cur;
+}
+
+async function fetchDocs() {
+  const params = new URLSearchParams({
+    page: currentPage,
+    page_size: pageSize,
+    search: val('search-input'),
+    country: val('filter-country'),
+    document_type: val('filter-type'),
+    issuing_body: val('filter-issuer'),
+    status: val('filter-status'),
+  });
+  // Remove empty
+  for (const [k, v] of [...params]) if (!v) params.delete(k);
+
+  const data = await apiFetch('/api/documents?' + params);
+  if (!data) return;
+
+  totalDocs = data.total;
+  setText('topbar-count', totalDocs + ' docs');
+
+  const list = document.getElementById('doc-list');
+  if (!data.documents.length) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No documents found</div>';
+  } else {
+    list.innerHTML = data.documents.map(docCard).join('');
+  }
+
+  setText('page-info', `Page ${currentPage} of ${Math.max(1, Math.ceil(totalDocs/pageSize))} · ${totalDocs} total`);
+  document.getElementById('prev-btn').disabled = currentPage <= 1;
+  document.getElementById('next-btn').disabled = currentPage >= Math.ceil(totalDocs/pageSize);
+}
+
+function docCard(d) {
+  const topics = (d.topics || []).slice(0, 3).map(t => `<span class="tag tag-purple">${t}</span>`).join('');
+  const industries = (d.industries || []).slice(0, 2).map(i => `<span class="tag tag-gray">${i}</span>`).join('');
+  return `<div class="doc-card" onclick="openDoc(${d.id})">
+    <div class="row1">
+      <span class="status-dot status-${d.status}" title="${d.status}" style="margin-top:6px;flex-shrink:0"></span>
+      <div style="flex:1">
+        <div class="title">${d.title || d.filename}</div>
+        ${d.title ? `<div class="filename">${d.filename}</div>` : ''}
+      </div>
+    </div>
+    <div class="meta">
+      ${d.country ? `<span class="tag tag-blue">🌏 ${d.country}</span>` : ''}
+      ${d.document_type ? `<span class="tag tag-green">${d.document_type}</span>` : ''}
+      ${d.issuing_body ? `<span class="tag tag-gray">${d.issuing_body}</span>` : ''}
+      ${d.issue_date ? `<span class="tag tag-amber">Issued: ${d.issue_date}</span>` : ''}
+      ${d.effective_date ? `<span class="tag tag-amber">Effective: ${d.effective_date}</span>` : ''}
+      ${topics}${industries}
+    </div>
+    ${d.summary ? `<div style="color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5">${d.summary.slice(0, 180)}${d.summary.length > 180 ? '…' : ''}</div>` : ''}
+  </div>`;
+}
+
+function changePage(dir) {
+  const maxPage = Math.ceil(totalDocs / pageSize);
+  currentPage = Math.max(1, Math.min(maxPage, currentPage + dir));
+  fetchDocs();
+}
+
+function clearFilters() {
+  document.getElementById('search-input').value = '';
+  ['filter-country','filter-type','filter-issuer','filter-status'].forEach(id => document.getElementById(id).value = '');
+  currentPage = 1;
+  fetchDocs();
+}
+
+function debouncedFetch() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => { currentPage = 1; fetchDocs(); }, 350);
+}
+
+// ── Document modal ────────────────────────────────────────────────────────────
+async function openDoc(id) {
+  const d = await apiFetch(`/api/documents/${id}`);
+  if (!d) return;
+
+  const reqs = (d.key_requirements || []).map(r => `<li>${r}</li>`).join('');
+  const refs = (d.references || []).map(r => `<span class="tag tag-gray" style="margin:2px">${r}</span>`).join('');
+  const topics = (d.topics || []).map(t => `<span class="tag tag-purple" style="margin:2px">${t}</span>`).join('');
+  const industries = (d.industries || []).map(i => `<span class="tag tag-gray" style="margin:2px">${i}</span>`).join('');
+
+  document.getElementById('modal-body').innerHTML = `
+    <h2>${d.title || d.filename}</h2>
+    <div class="detail-section">
+      <h3>Overview</h3>
+      <div class="detail-grid">
+        ${field('Country', d.country)}
+        ${field('Issuing Body', d.issuing_body)}
+        ${field('Document Type', d.document_type)}
+        ${field('Filename', d.filename)}
+        ${field('Issue Date', d.issue_date)}
+        ${field('Effective Date', d.effective_date)}
+        ${field('Expiry Date', d.expiry_date)}
+        ${field('Review Date', d.review_date)}
+      </div>
+    </div>
+    ${d.summary ? `<div class="detail-section"><h3>Summary</h3><div class="summary-box">${d.summary}</div></div>` : ''}
+    ${reqs ? `<div class="detail-section"><h3>Key Requirements</h3><ul class="req-list">${reqs}</ul></div>` : ''}
+    ${topics ? `<div class="detail-section"><h3>Topics</h3>${topics}</div>` : ''}
+    ${industries ? `<div class="detail-section"><h3>Industries / Sectors</h3>${industries}</div>` : ''}
+    ${refs ? `<div class="detail-section"><h3>References</h3>${refs}</div>` : ''}
+    <div class="detail-section">
+      <h3>Processing</h3>
+      <div class="detail-grid">
+        ${field('Status', d.status)}
+        ${field('Uploaded', d.created_at ? new Date(d.created_at).toLocaleString() : '–')}
+        ${d.error_message ? field('Error', d.error_message) : ''}
+      </div>
+    </div>`;
+
+  document.getElementById('doc-modal').classList.remove('hidden');
+}
+
+function field(k, v) {
+  return `<div class="detail-item"><div class="k">${k}</div><div class="v">${v || '–'}</div></div>`;
+}
+
+function closeModal(e) {
+  if (e.target.id === 'doc-modal') document.getElementById('doc-modal').classList.add('hidden');
+}
+
+// ── Upload ───────────────────────────────────────────────────────────────────
+function dragOver(e) { e.preventDefault(); document.getElementById('upload-zone').classList.add('dragover'); }
+function dragLeave() { document.getElementById('upload-zone').classList.remove('dragover'); }
+function dropFiles(e) { e.preventDefault(); dragLeave(); uploadFiles([...e.dataTransfer.files]); }
+function handleFileSelect(e) { uploadFiles([...e.target.files]); e.target.value = ''; }
+
+async function uploadFiles(files) {
+  if (!files.length) return;
+  const queue = document.getElementById('upload-queue');
+
+  for (const file of files) {
+    const itemId = 'q-' + Date.now() + Math.random();
+    queue.insertAdjacentHTML('beforeend', `
+      <div class="queue-item" id="${itemId}">
+        <div class="progress-bar"><div class="fill"></div></div>
+        <span class="name">${file.name}</span>
+        <span class="tag tag-amber" id="${itemId}-status">Uploading…</span>
+      </div>`);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      const statusEl = document.getElementById(itemId + '-status');
+      if (res.ok) {
+        statusEl.className = 'tag tag-green';
+        statusEl.textContent = 'Queued';
+        document.getElementById(itemId).querySelector('.progress-bar').remove();
+      } else {
+        statusEl.className = 'tag tag-red';
+        statusEl.textContent = 'Error';
+      }
+    } catch (err) {
+      const statusEl = document.getElementById(itemId + '-status');
+      if (statusEl) { statusEl.className = 'tag tag-red'; statusEl.textContent = 'Failed'; }
+    }
+  }
+}
+
+// ── Utilities ────────────────────────────────────────────────────────────────
+async function apiFetch(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}
+function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+function val(id) { return document.getElementById(id)?.value || ''; }
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+loadAnalytics();
+// Auto-refresh stats every 10s (for processing updates)
+setInterval(loadAnalytics, 10000);
+</script>
+</body>
+</html>
