@@ -6,17 +6,17 @@
 <title>Compliance Agent</title>
 <style>
   :root {
-    --bg: #0f1117;
-    --surface: #1a1d27;
-    --surface2: #252836;
-    --border: #2e3248;
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface2: #eef2ff;
+    --border: #dce3f0;
     --accent: #4f6ef7;
     --accent2: #7c5cfc;
     --success: #22c55e;
     --warn: #f59e0b;
     --danger: #ef4444;
-    --text: #e2e8f0;
-    --muted: #7c8db0;
+    --text: #172033;
+    --muted: #64748b;
     --radius: 10px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -71,10 +71,10 @@
   .doc-card .filename { color: var(--muted); font-size: 12px; margin-top: 2px; }
   .doc-card .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
-  .tag-blue { background: rgba(79,110,247,.15); color: #7b96ff; border: 1px solid rgba(79,110,247,.25); }
-  .tag-green { background: rgba(34,197,94,.12); color: #4ade80; border: 1px solid rgba(34,197,94,.2); }
-  .tag-amber { background: rgba(245,158,11,.12); color: #fbbf24; border: 1px solid rgba(245,158,11,.2); }
-  .tag-purple { background: rgba(124,92,252,.15); color: #a78bfa; border: 1px solid rgba(124,92,252,.25); }
+  .tag-blue { background: rgba(79,110,247,.12); color: #334fc4; border: 1px solid rgba(79,110,247,.25); }
+  .tag-green { background: rgba(34,197,94,.12); color: #15803d; border: 1px solid rgba(34,197,94,.2); }
+  .tag-amber { background: rgba(245,158,11,.12); color: #a16207; border: 1px solid rgba(245,158,11,.2); }
+  .tag-purple { background: rgba(124,92,252,.12); color: #6d28d9; border: 1px solid rgba(124,92,252,.25); }
   .tag-gray { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
   .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
   .status-processed { background: var(--success); }
@@ -89,7 +89,7 @@
   #file-input { display: none; }
 
   /* Modal */
-  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; }
   .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 680px; max-height: 85vh; overflow-y: auto; padding: 28px; }
   .modal h2 { font-size: 17px; margin-bottom: 16px; line-height: 1.4; }
   .modal .close { float: right; cursor: pointer; color: var(--muted); font-size: 20px; line-height: 1; margin-left: 12px; }

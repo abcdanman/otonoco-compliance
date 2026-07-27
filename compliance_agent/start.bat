@@ -1,17 +1,18 @@
 @echo off
-echo ============================================
-echo  Compliance Agent - Setup & Start
-echo ============================================
+cd /d "%~dp0"
+set "PYTHON=%LOCALAPPDATA%\Python\bin\python.exe"
+if not exist "%PYTHON%" set "PYTHON=python"
 
-REM Check if venv exists
-if not exist "venv" (
-    echo [1/3] Creating virtual environment...
-    py -m venv venv
+if not exist "venv\Scripts\python.exe" (
+    echo Creating the private Python environment...
+    "%PYTHON%" -m venv venv
 )
 
-echo [2/3] Installing dependencies...
-call venv\Scripts\activate
-py -m pip install -r requirements.txt --quiet
+venv\Scripts\python.exe -c "import fastapi,uvicorn,sqlalchemy" >nul 2>&1
+if errorlevel 1 (
+    echo Installing dependencies for the first run...
+    venv\Scripts\python.exe -m pip install -r requirements.txt
+)
 
 REM Check for .env
 if not exist ".env" (
@@ -24,9 +25,8 @@ if not exist ".env" (
     pause
 )
 
-echo [3/3] Starting server...
 echo.
 echo  Open in browser: http://localhost:8000
 echo  Press Ctrl+C to stop
 echo.
-py main.py
+venv\Scripts\python.exe main.py
